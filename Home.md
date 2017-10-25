@@ -1,41 +1,59 @@
-`respo-router` is the router component designed for [Respo](http://respo.site). It's almost the same as [router-as-view](https://github.com/react-china/router-as-view) which is designed with React.js .
+
+`respo-router` is a router library for [Respo](http://respo.site). It's almost the same as [router-as-view](https://github.com/react-china/router-as-view) which was designed for React.js .
 
 > This module is not well tested in production yet. Be cautious if you want to use it.
 
-Here's an [example showing how to use it](https://github.com/Respo/minimal-router/blob/master/src/minimal_router/main.cljs).
+* Demo http://router.respo.site/#/team/t12345/room/r1234?a=1&b=2
+* Minimal example https://github.com/Respo/minimal-router/blob/master/src/minimal_router/main.cljs
 
-The main idea behind `respo-router` is **routers follow the MVC pattern too**. So the Model part of router is stored in `store` and the view part is a component mounted in component tree.
+### MVC pattern
+
+`respo-router` thinks that **the router follow the MVC pattern too**. Model of the router is stored in `store` and its view is the address bar.
 
 There are two ways the url may change:
 
-* `popstate` events
-* store updates with the Model of the router changed
+* model updates, router changes
+* by user interactions, also make sure model is updated
 
-For `popstate` events, since `respo-router.util.listener/listen!` is called, url changes will be captured and be turned to a `:router/route` action. Then it's like normal store updates.
+Store updates trigger rerendering. When `(not= old-router new-router)` detected, address bar is rerendered.
 
-Store updates are followed by component tree rerenderings. When it's detected that `(not= old-router new-router)`, tab location will be updated.
+For `popstate` events, when `respo-router.util.listener/listen!` is called, url change will be captured and will turn to a `:router/route` action. Later on, it's a normal store update.
 
 Address manipulation is achieved with `(render-url! router dict mode)`, which will compare the `router` to a cached version and decide how to update.
 
-The `router` here is an HashMap representation of current router parsed from the address like `/a/b?c=d`:
+### Router data structure
 
-```clojure
-(def router-demo
-  {:name "a"            ; parsed from "/a"
-   :data {"arg" "b"}    ; parsed from "/b" by a rule '("a" ["arg"])
-   :query {"c" "d"}     ; parsed from "?c=d"
-   :segments []
-   :router nil})        ; maybe there are nested routers
-```
-
-The rules to parse the router can be:
+To create a router, we need a dict of rules:
 
 ```clojure
 (def dict
-  {"home" []
-   "a" ["arg"]})
+  {"a" []
+   "b" ["x"]
+   "c" ["x" "y"]})
 ```
 
-Find out more in the [demo](https://github.com/Respo/minimal-router/blob/master/src/minimal_router/main.cljs).
+When it get a path like `/a/b?c=d`, it tries to parse it like:
 
-It's not mature yet so APIs may change for new features.
+* gets path segments `["a" "b"]`, gets query `{"c" "d"}`
+* looks up `"a"` in dict, gets path `"a" []`, and `["d"]` is left
+* looks up `"b"` in dict, gets `"b" ["x"]` but params not matching
+* generates `{:name 404 :data ["b"]}` to say "not found"
+
+So for `/a/b/1` it's easier:
+
+```edn
+{:path [{:name "a", :data nil}
+        {:name "b", :data {"x" 1}}]
+ :query {}}
+```
+
+And for `/` the router returns:
+
+```edn
+{:path [],
+ :query {}}
+```
+
+### Stability
+
+This project is in alpha stage, things may change.
